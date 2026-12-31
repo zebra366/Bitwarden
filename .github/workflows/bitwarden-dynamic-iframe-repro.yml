@@ -1,0 +1,44 @@
+name: Bitwarden dynamic iframe WebAuthn reproducer
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "repro/dynamic-iframe/**"
+      - ".github/workflows/bitwarden-dynamic-iframe-repro.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce-upstream-reporter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout research workspace
+        uses: actions/checkout@v4
+
+      - name: Checkout upstream Bitwarden clients
+        uses: actions/checkout@v4
+        with:
+          repository: bitwarden/clients
+          ref: main
+          path: upstream
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install isolated DOM test dependency
+        run: npm install --no-save --no-package-lock jsdom tsx
+
+      - name: Record upstream revision
+        run: |
+          echo "UPSTREAM_SHA=$(git -C upstream rev-parse HEAD)" | tee upstream-revision.txt
+          sha256sum upstream/apps/browser/src/autofill/fido2/content/iframe-allow-reporter.ts
+          sha256sum upstream/apps/browser/src/autofill/fido2/content/iframe-allow-scraper.ts
+
+      - name: Reproduce stale iframe snapshot against upstream source
+        run: npx tsx repro/dynamic-iframe/repro.mjs
